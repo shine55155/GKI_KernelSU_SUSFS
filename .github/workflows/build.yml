@@ -1835,7 +1835,7 @@ jobs:
                 IMAGE_PATH="./bazel-bin/common/kernel_aarch64/Image"
               fi
 
-              BANNER=$(strings "$IMAGE_PATH" | grep 'Linux version' | head -n 1 || true)
+              BANNER=$(strings "$IMAGE_PATH" | grep -E '^Linux version [0-9]' | head -n 1 || true)
               echo "$BANNER"
               if [ -z "$BANNER" ]; then
                 echo "::error::Image 中未找到 Linux version 横幅"
