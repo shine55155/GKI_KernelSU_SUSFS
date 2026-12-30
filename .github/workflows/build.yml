@@ -20,6 +20,21 @@ on:
       os_patch_level:
         required: true
         type: string
+      source_tag:
+        description: "固定 AOSP 发布标签（可选，如 android12-5.10-2023-11_r2）"
+        required: false
+        type: string
+        default: ""
+      source_commit:
+        description: "固定 AOSP 完整提交 SHA（需与 source_tag 配套）"
+        required: false
+        type: string
+        default: ""
+      expected_release:
+        description: "期望的 uname -r（可选，编译后强校验）"
+        required: false
+        type: string
+        default: ""
 
       # ==================== KernelSU 配置 ====================
       ksu_variant:
@@ -42,6 +57,16 @@ on:
         required: false
         type: string
         default: "Sun Dec 01 08:10:00 UTC 2024"
+      build_user:
+        description: "自定义 KBUILD_BUILD_USER（可选）"
+        required: false
+        type: string
+        default: ""
+      build_host:
+        description: "自定义 KBUILD_BUILD_HOST（可选）"
+        required: false
+        type: string
+        default: ""
 
       # ==================== 功能开关 ====================
       use_zram:
@@ -118,8 +143,12 @@ jobs:
           echo "内核版本      : ${{ inputs.kernel_version }}"
           echo "子版本号      : ${{ inputs.sub_level }}"
           echo "补丁级别      : ${{ inputs.os_patch_level }}"
+          echo "固定源码标签  : ${{ inputs.source_tag || '不固定' }}"
+          echo "固定源码提交  : ${{ inputs.source_commit || '不固定' }}"
+          echo "期望 uname -r : ${{ inputs.expected_release || '不校验' }}"
           echo "KSU 变体      : ${{ inputs.ksu_variant }}"
           echo "构建时间      : ${{ inputs.build_time }}"
+          echo "构建者        : ${{ inputs.build_user || '默认' }}@${{ inputs.build_host || '默认' }}"
           echo "SUSFS 状态    : ${{ inputs.enable_susfs }}"
           echo "ZRAM 增强     : ${{ inputs.use_zram }}"
           echo "BBG 补丁      : ${{ inputs.use_bbg }}"
@@ -439,6 +468,56 @@ jobs:
 
           echo "REMOTE_BRANCH=$REMOTE_BRANCH" >> $GITHUB_ENV
           echo "TAG_FALLBACK=$TAG_FALLBACK" >> $GITHUB_ENV
+
+          SOURCE_TAG="${{ inputs.source_tag }}"
+          SOURCE_COMMIT="${{ inputs.source_commit }}"
+          if [ -n "$SOURCE_TAG" ] || [ -n "$SOURCE_COMMIT" ]; then
+            if [ -z "$SOURCE_TAG" ] || [ -z "$SOURCE_COMMIT" ]; then
+              echo "::error::source_tag 与 source_commit 必须同时提供"
+              exit 1
+            fi
+            if ! [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::source_commit 必须是 40 位小写完整提交 SHA"
+              exit 1
+            fi
+
+            COMMIT=$(git -C "$KERNEL_ROOT/common" rev-parse HEAD)
+            if [ "$COMMIT" != "$SOURCE_COMMIT" ]; then
+              echo "清单当前提交 $COMMIT 与固定提交不一致，切换到发布标签 $SOURCE_TAG 源码"
+              PINNED=false
+              for url in \
+                https://android.googlesource.com/kernel/common \
+                https://github.com/aosp-mirror/kernel_common.git; do
+                for attempt in 1 2 3; do
+                  if git -C "$KERNEL_ROOT/common" fetch --depth=1 "$url" "refs/tags/${SOURCE_TAG}"; then
+                    TARGET=$(git -C "$KERNEL_ROOT/common" rev-parse 'FETCH_HEAD^{commit}')
+                    if [ "$TARGET" = "$SOURCE_COMMIT" ]; then
+                      git -C "$KERNEL_ROOT/common" checkout --detach "$TARGET"
+                      PINNED=true
+                      break 2
+                    fi
+                    echo "标签 ${SOURCE_TAG} 指向 ${TARGET}，不是预期提交 ${SOURCE_COMMIT}"
+                  else
+                    echo "从 ${url} 获取 ${SOURCE_TAG} 失败（第 ${attempt}/3 次）"
+                  fi
+                  sleep $((attempt * 5))
+                done
+              done
+              if [ "$PINNED" != true ]; then
+                echo "::error::无法获取并检出固定提交 ${SOURCE_COMMIT}（标签 ${SOURCE_TAG}）"
+                exit 1
+              fi
+            else
+              echo "源码当前已在固定提交 ${SOURCE_COMMIT}，无需切换（标签 ${SOURCE_TAG}）"
+            fi
+
+            COMMIT=$(git -C "$KERNEL_ROOT/common" rev-parse HEAD)
+            echo "固定源码提交: $COMMIT（标签 ${SOURCE_TAG}）"
+            if [ "$COMMIT" != "$SOURCE_COMMIT" ]; then
+              echo "::error::源码未对齐固定提交 ${SOURCE_COMMIT}（当前 ${COMMIT}）"
+              exit 1
+            fi
+          fi
 
       - name: 应用 Stock Config 伪装
         run: |
@@ -1673,6 +1752,13 @@ jobs:
           echo "KBUILD_BUILD_TIMESTAMP=$DATESTR" >> "$GITHUB_ENV"
           echo "KBUILD_BUILD_VERSION=1" >> "$GITHUB_ENV"
 
+          if [[ -n "${{ inputs.build_user }}" ]]; then
+            echo "KBUILD_BUILD_USER=${{ inputs.build_user }}" >> "$GITHUB_ENV"
+          fi
+          if [[ -n "${{ inputs.build_host }}" ]]; then
+            echo "KBUILD_BUILD_HOST=${{ inputs.build_host }}" >> "$GITHUB_ENV"
+          fi
+
           # 统一处理 mkcompile_h 补丁
           f="$KERNEL_ROOT/common/scripts/mkcompile_h"
           if [ -f "$f" ]; then
@@ -1728,7 +1814,7 @@ jobs:
 
               if [ -f "build/build.sh" ]; then
                 LTO=thin BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh CC="/usr/bin/ccache clang" || exit 1
-                strings "out/${{ inputs.android_version }}-${{ inputs.kernel_version }}/dist/Image" | grep 'Linux version'
+                IMAGE_PATH="out/${{ inputs.android_version }}-${{ inputs.kernel_version }}/dist/Image"
               else
                 # 提取 gki_defconfig 修改到 fragment，避免 bazel trim 检查失败
                 FRAG="common/arch/arm64/configs/ksu.fragment"
@@ -1746,7 +1832,19 @@ jobs:
                   LTO_FLAG="--lto=none"
                 fi
                 tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
-                strings ./bazel-bin/common/kernel_aarch64/Image | grep 'Linux version'
+                IMAGE_PATH="./bazel-bin/common/kernel_aarch64/Image"
+              fi
+
+              BANNER=$(strings "$IMAGE_PATH" | grep 'Linux version' | head -n 1 || true)
+              echo "$BANNER"
+              if [ -z "$BANNER" ]; then
+                echo "::error::Image 中未找到 Linux version 横幅"
+                exit 1
+              fi
+              EXPECTED_RELEASE="${{ inputs.expected_release }}"
+              if [ -n "$EXPECTED_RELEASE" ] && [[ "$BANNER" != *"Linux version ${EXPECTED_RELEASE} "* ]]; then
+                echo "::error::内核版本不符合预期，期望: Linux version ${EXPECTED_RELEASE}"
+                exit 1
               fi
 
               echo "当前 KSU 最新提交日期: ${KSU_LATEST_COMMIT_DATE}"

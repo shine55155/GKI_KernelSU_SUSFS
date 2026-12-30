@@ -1,0 +1,144 @@
+name: 红米 K50 原厂源码构建（5.10.198 / 226a9632f13d）
+
+permissions:
+  contents: write
+  actions: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      # ==================== 下拉选项 ====================
+      kernelsu_variant:
+        description: "KernelSU 变体"
+        required: true
+        type: choice
+        options:
+          - Official
+          - SukiSU
+          - SukiSU(40726)
+          - SukiSU(40548)
+          - BakaSU
+        default: BakaSU
+      ksu_mode:
+        description: "KernelSU / SUSFS 模式（默认「关闭」= 同时启用 KSU 与 SUSFS）"
+        required: true
+        type: choice
+        options:
+          - 关闭
+          - 禁用SUSFS
+          - 禁用KSU
+        default: 关闭
+      use_kpm:
+        description: "KPM 功能（patched 尚不支持）"
+        required: true
+        type: choice
+        default: "disabled (关闭)"
+        options:
+          - "disabled (关闭)"
+          - "enabled (开启)"
+          - "patched (开启并修补，尚不支持)"
+      droidspaces:
+        description: "Droidspaces 容器支持（槽位补丁）"
+        required: false
+        type: choice
+        options:
+          - "off"
+          - "678"
+          - "123"
+          - "345"
+        default: "off"
+      artifact_upload_mode:
+        description: "构建产物上传模式"
+        required: true
+        type: choice
+        options:
+          - "仅上传 AnyKernel3.zip"
+          - "上传全部"
+        default: "仅上传 AnyKernel3.zip"
+
+      # ==================== 文本输入 ====================
+      version:
+        description: "内核版本后缀（默认原厂 K50 版本串，可自行修改）"
+        required: false
+        type: string
+        default: "-android12-9-00085-g226a9632f13d-ab11136126"
+      build_time:
+        description: "自定义构建时间（默认原厂时间；N或留空=当前UTC）"
+        required: false
+        type: string
+        default: "Wed Nov 22 14:16:37 UTC 2023"
+
+      # ==================== 开关（默认开启 K50 增强） ====================
+      use_zram:
+        description: "启用 ZRAM 增强算法（LZ4KD/LZ4K）"
+        required: true
+        type: boolean
+        default: true
+      use_bbg:
+        description: "启用 BBG 防格机"
+        required: true
+        type: boolean
+        default: true
+      use_rekernel:
+        description: "启用 Re-Kernel 驱动"
+        required: false
+        type: boolean
+        default: false
+      use_nomount:
+        description: "启用 NoMount 挂载元模块"
+        required: true
+        type: boolean
+        default: true
+      use_networking:
+        description: "启用网络增强（BBRv3 / IPSet / Qdisc / CIFS）"
+        required: true
+        type: boolean
+        default: true
+      cve_2026_43499_patch:
+        description: "应用 CVE-2026-43499 rtmutex 修复链"
+        required: true
+        type: boolean
+        default: true
+      droidspaces_ntsync:
+        description: "启用 Droidspaces 容器 NTSync 支持（需启用 Droidspaces）"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-k50-stock:
+    name: "K50 ${{ inputs.kernelsu_variant }} 5.10.198（原厂 226a9632f13d）"
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      android_version: "android12"
+      kernel_version: "5.10"
+      sub_level: "198"
+      os_patch_level: "2023-11"
+      source_tag: "android12-5.10-2023-11_r2"
+      source_commit: "226a9632f13d26e93fa416f6b003712b69118322"
+      expected_release: ${{ inputs.version == '-android12-9-00085-g226a9632f13d-ab11136126' && '5.10.198-android12-9-00085-g226a9632f13d-ab11136126' || '' }}
+      revision: "r2"
+      ksu_variant: ${{ inputs.kernelsu_variant }}
+      ksu_mode: ${{ inputs.ksu_mode }}
+      version: ${{ inputs.version || '' }}
+      build_time: ${{ inputs.build_time || '' }}
+      build_user: "build-user"
+      build_host: "build-host"
+      use_zram: ${{ inputs.use_zram }}
+      use_bbg: ${{ inputs.use_bbg }}
+      use_kpm: ${{ inputs.use_kpm }}
+      use_rekernel: ${{ inputs.use_rekernel || false }}
+      use_nomount: ${{ inputs.use_nomount || false }}
+      use_networking: ${{ inputs.use_networking || false }}
+      cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch || false }}
+      enable_susfs: ${{ inputs.ksu_mode != '禁用SUSFS' && inputs.ksu_mode != '禁用KSU' }}
+      droidspaces: ${{ inputs.droidspaces || 'off' }}
+      droidspaces_ntsync: ${{ inputs.droidspaces_ntsync || false }}
+      artifact_upload_mode: ${{ inputs.artifact_upload_mode }}
+
+  get-ksu-manager:
+    uses: ./.github/workflows/get-manager.yml
+    secrets: inherit
+    with:
+      kernelsu_variant: ${{ inputs.kernelsu_variant }}
