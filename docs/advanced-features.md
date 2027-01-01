@@ -2,7 +2,7 @@
 
 # 🧩 进阶功能文档
 
-**GhostLock 安全修复 · Droidspaces 容器支持 · 自定义提交配置 · 伪装 `/proc/config.gz`**
+**GhostLock 安全修复 · Unicode 不可见码点绕过修复 · Droidspaces 容器支持 · 自定义提交配置 · 伪装 `/proc/config.gz`**
 
 [English](advanced-features-en.md) | 简体中文
 
@@ -15,6 +15,7 @@
 ## 目录
 
 - [🛡️ GhostLock 安全修复](#️-ghostlock-安全修复)
+- [🧩 Unicode 不可见码点绕过修复](#-unicode-不可见码点绕过修复)
 - [🧪 Droidspaces 容器支持（实验性）](#-droidspaces-容器支持实验性)
 - [🔧 自定义提交配置](#-自定义提交配置)
 - [🧪 伪装 `/proc/config.gz`（Stock Config）](#-伪装-procconfiggzstock-config)
@@ -37,6 +38,17 @@ GhostLock 是影响 Linux 内核的一组高风险漏洞，包括 `CVE-2026-4349
 本项目支持在构建 5.10、5.15、6.1、6.6 和 6.12 内核时检查并应用完整修复。该选项默认关闭，如需加入 GhostLock 防护，请在触发构建时手动开启 `CVE-2026-43499 rtmutex 修复链`。两个漏洞的修复必须同时存在，工作流会自动处理这一点；已经包含完整修复的内核不会重复打补丁。
 
 该修复已完成 [84 个内核版本的全量构建验证](https://github.com/zzh20188/GKI_KernelSU_SUSFS/actions/runs/29509099128)。如果想了解漏洞原理、受影响范围、公开利用和缓解措施，请阅读 CIQ 的详细文章：[GhostLock Mitigation](https://kb.ciq.com/article/rocky-linux/rl-ghostlock-mitigation)。
+
+---
+
+## 🧩 Unicode 不可见码点绕过修复
+
+Android 的 `/sdcard/Android/data`、`/sdcard/Android/obb` 访问限制依赖路径匹配，默认忽略码点（如零宽空格）在规范化时会被当作空字符丢掉，部分应用可以借此构造出本应无法访问的其他应用目录路径。内核侧修复对应上游提交 `unicode: Don't special case ignorable code points`：不再把默认忽略码点特殊处理为空，而是让它们正常参与分解与大小写折叠。
+
+- **支持范围：** 5.10 / 5.15 / 6.1 / 6.6 / 6.12
+- **使用方式：** 构建开关 `fix_unicode_bypass`，默认开启，不依赖 SUSFS；只关闭 SUSFS 或 KSU 时仍会应用，需要关闭可在触发构建时手动关掉
+- **补丁来源：** 固定使用 [Numbersf/Action-Build](https://github.com/Numbersf/Action-Build) 提交 `449d142dff1cd76e935fb1a4fd107bf7dbe466f8` 的补丁——5.10 / 5.15 使用 `unicode_bypass_fix_6.1-.patch`（数据文件为 `utf8data.h_shipped`），6.1 / 6.6 / 6.12 使用 `unicode_bypass_fix_6.1+.patch`（数据文件为 `utf8data.c_shipped`）
+- **应用校验：** 补丁必须干净应用，失败会中止构建，不再通过 `|| true` 静默忽略；2023-11、2024-01、2024-03 等上游已自带该修复的月度分支会按反向补丁识别为「已包含」；应用后校验 `fs/unicode/mkutf8data.c` 中不再存在 `ignore_init`
 
 ---
 

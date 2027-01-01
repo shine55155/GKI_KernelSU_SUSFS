@@ -86,6 +86,10 @@ on:
         description: "收集 SUSFS 集成补丁（仅 SukiSU / BakaSU）"
         type: boolean
         default: true
+      fix_unicode_bypass:
+        description: "启用 Unicode 不可见码点绕过修复"
+        type: boolean
+        default: true
 
       # ==================== 开关（默认关闭） ====================
       build_a12_5_10:
@@ -160,6 +164,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount }}
       use_networking: ${{ inputs.use_networking }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
+      fix_unicode_bypass: ${{ inputs.fix_unicode_bypass }}
       export_susfs_patches: ${{ inputs.export_susfs_patches }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ inputs.droidspaces }}
@@ -182,6 +187,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount }}
       use_networking: ${{ inputs.use_networking }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
+      fix_unicode_bypass: ${{ inputs.fix_unicode_bypass }}
       export_susfs_patches: ${{ inputs.export_susfs_patches }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ inputs.droidspaces }}
@@ -204,6 +210,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount }}
       use_networking: ${{ inputs.use_networking }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
+      fix_unicode_bypass: ${{ inputs.fix_unicode_bypass }}
       export_susfs_patches: ${{ inputs.export_susfs_patches }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ inputs.droidspaces }}
@@ -226,6 +233,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount }}
       use_networking: ${{ inputs.use_networking }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
+      fix_unicode_bypass: ${{ inputs.fix_unicode_bypass }}
       export_susfs_patches: ${{ inputs.export_susfs_patches }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ inputs.droidspaces }}
@@ -248,6 +256,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount }}
       use_networking: ${{ inputs.use_networking }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
+      fix_unicode_bypass: ${{ inputs.fix_unicode_bypass }}
       export_susfs_patches: ${{ inputs.export_susfs_patches }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ inputs.droidspaces }}

@@ -97,6 +97,11 @@ on:
         required: false
         type: boolean
         default: false
+      fix_unicode_bypass:
+        description: "启用 Unicode 不可见码点绕过修复"
+        required: false
+        type: boolean
+        default: true
       supp_op:
         description: "启用一加 8E 支持"
         required: false
@@ -144,6 +149,10 @@ on:
         required: false
         type: boolean
         default: false
+      fix_unicode_bypass:
+        required: false
+        type: boolean
+        default: true
       ksu_mode:
         required: false
         type: string
@@ -214,6 +223,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount || false }}
       use_networking: ${{ inputs.use_networking || false }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
+      fix_unicode_bypass: ${{ inputs.fix_unicode_bypass }}
       export_susfs_patches: ${{ inputs.export_susfs_patches || false }}
       supp_op: ${{ inputs.supp_op || false }}
       enable_susfs: ${{ inputs.ksu_mode != '禁用SUSFS' && inputs.ksu_mode != '禁用KSU' }}

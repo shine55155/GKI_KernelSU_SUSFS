@@ -63,7 +63,7 @@ Wiki 涵盖内容：
 - 💡 使用技巧 Tips
 - 🆘 救砖指南
 - 📊 内核版本兼容性说明
-- 🧩 [**进阶功能文档**](docs/advanced-features.md)：GhostLock 安全修复、Droidspaces 容器支持、自定义提交配置、伪装 `/proc/config.gz`
+- 🧩 [**进阶功能文档**](docs/advanced-features.md)：GhostLock 安全修复、Unicode 不可见码点绕过修复、Droidspaces 容器支持、自定义提交配置、伪装 `/proc/config.gz`
 
 ---
 

@@ -97,6 +97,11 @@ on:
         required: false
         type: boolean
         default: false
+      fix_unicode_bypass:
+        description: "启用 Unicode 不可见码点绕过修复（默认开启，不依赖 SUSFS）"
+        required: false
+        type: boolean
+        default: true
       export_susfs_patches:
         required: false
         type: boolean
@@ -156,6 +161,7 @@ jobs:
           echo "Re-Kernel     : ${{ inputs.use_rekernel }}"
           echo "网络增强      : ${{ inputs.use_networking }}"
           echo "CVE-2026-43499: ${{ inputs.cve_2026_43499_patch }}"
+          echo "Unicode 修复  : ${{ inputs.fix_unicode_bypass }}"
           echo "SUSFS 集成补丁导出: ${{ inputs.export_susfs_patches }}"
           echo "Droidspaces   : ${{ inputs.droidspaces }}"
           echo "NTSync        : ${{ inputs.droidspaces_ntsync }}"
@@ -1245,21 +1251,44 @@ jobs:
 
           echo "=== NTSync 补丁与配置注入完成 ==="
 
-      - name: 应用 Unicode 绕过修复
-        if: inputs.enable_susfs
+      - name: 应用 Unicode 不可见码点绕过修复
+        if: inputs.fix_unicode_bypass
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
-          # 上游 2023-11、2024-01、2024-03 月度分支已带有 "unicode: Don't special case ignorable code points"，
-          # patch --forward 会判定为已应用并跳过，但被忽略的 hunk 仍会写成 .rej，先做幂等检查
-          if [ -f fs/unicode/mkutf8data.c ] && ! grep -q 'ignore_init' fs/unicode/mkutf8data.c; then
-            echo "源码已包含 Unicode 绕过修复，跳过补丁"
-            exit 0
+          set -euo pipefail
+          if [ ! -f fs/unicode/mkutf8data.c ]; then
+            echo "::error::源码缺少 fs/unicode/mkutf8data.c，无法应用 Unicode 修复"
+            exit 1
           fi
+
+          # 固定使用 Action-Build 提交中的补丁：5.10 / 5.15 的数据文件是 utf8data.h_shipped，6.1+ 是 utf8data.c_shipped
           if [ "${{ inputs.kernel_version }}" = "5.10" ] || [ "${{ inputs.kernel_version }}" = "5.15" ]; then
-            patch -p1 --forward < "$ACTION_BUILD/patches/unicode_bypass_fix_6.1-.patch" || true
+            PATCH_FILE="unicode_bypass_fix_6.1-.patch"
           else
-            patch -p1 --forward < "$ACTION_BUILD/patches/unicode_bypass_fix_6.1+.patch" || true
+            PATCH_FILE="unicode_bypass_fix_6.1+.patch"
           fi
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+            -o "$RUNNER_TEMP/unicode_bypass.patch" \
+            "https://raw.githubusercontent.com/Numbersf/Action-Build/449d142dff1cd76e935fb1a4fd107bf7dbe466f8/patches/$PATCH_FILE"
+
+          echo "应用 Unicode 不可见码点绕过修复补丁（$PATCH_FILE）..."
+          # 部分老月度分支（如 2023-11 / 2024-01 / 2024-03）上游已自带该修复：
+          # 正向试打失败而反向试打通过，说明补丁已应用，视为已包含；其余情况必须干净应用
+          if patch --dry-run --forward --batch -p1 < "$RUNNER_TEMP/unicode_bypass.patch" > "$RUNNER_TEMP/unicode_bypass.log" 2>&1; then
+            patch -p1 --forward --batch < "$RUNNER_TEMP/unicode_bypass.patch"
+          elif patch --dry-run --reverse --batch -p1 < "$RUNNER_TEMP/unicode_bypass.patch" > /dev/null 2>&1; then
+            echo "源码已包含 Unicode 不可见码点绕过修复（补丁已应用），无需重复打补丁"
+          else
+            cat "$RUNNER_TEMP/unicode_bypass.log"
+            echo "::error::Unicode 不可见码点绕过修复补丁无法应用，请检查源码与补丁"
+            exit 1
+          fi
+
+          if grep -q 'ignore_init' fs/unicode/mkutf8data.c; then
+            echo "::error::Unicode 修复补丁应用后仍检测到 ignore_init"
+            exit 1
+          fi
+          echo "Unicode 不可见码点绕过修复已生效"
 
       - name: 配置 ZRAM LZ4 补丁栈
         if: inputs.use_zram

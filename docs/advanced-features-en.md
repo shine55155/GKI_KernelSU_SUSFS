@@ -2,7 +2,7 @@
 
 # 🧩 Advanced Features
 
-**GhostLock Security Fix · Droidspaces Container Support · Custom Commit Pinning · Spoofing `/proc/config.gz`**
+**GhostLock Security Fix · Unicode Invisible Codepoint Bypass Fix · Droidspaces Container Support · Custom Commit Pinning · Spoofing `/proc/config.gz`**
 
 English | [**简体中文**](advanced-features.md)
 
@@ -15,6 +15,7 @@ English | [**简体中文**](advanced-features.md)
 ## Contents
 
 - [🛡️ GhostLock Security Fix](#️-ghostlock-security-fix)
+- [🧩 Unicode Invisible Codepoint Bypass Fix](#-unicode-invisible-codepoint-bypass-fix)
 - [🧪 Droidspaces Container Support (Experimental)](#-droidspaces-container-support-experimental)
 - [🔧 Custom Commit Pinning](#-custom-commit-pinning)
 - [🧪 Spoof `/proc/config.gz` (Stock Config)](#-spoof-procconfiggz-stock-config)
@@ -37,6 +38,17 @@ The vulnerability cannot be triggered directly over the network. However, a mali
 This project can check and apply the complete fix when building kernels 5.10, 5.15, 6.1, 6.6, and 6.12. The option is disabled by default. To include GhostLock protection, manually enable `CVE-2026-43499 rtmutex fix chain` when starting a build. Both vulnerability fixes must be present together, and the workflow handles this automatically. Kernels that already contain the complete fix are not patched again.
 
 The fix has passed a [full build validation covering 84 kernel versions](https://github.com/zzh20188/GKI_KernelSU_SUSFS/actions/runs/29509099128). For vulnerability details, affected systems, public exploits, and mitigation guidance, read CIQ's article: [GhostLock Mitigation](https://kb.ciq.com/article/rocky-linux/rl-ghostlock-mitigation).
+
+---
+
+## 🧩 Unicode Invisible Codepoint Bypass Fix
+
+Android's `/sdcard/Android/data` and `/sdcard/Android/obb` access checks rely on path matching. Default-ignorable codepoints such as zero-width spaces used to be dropped during normalization, which could let an app construct a path to another app's private storage directory. The kernel-side fix backports the upstream commit `unicode: Don't special case ignorable code points`: ignorable codepoints are no longer special-cased to nothing and instead decompose/casefold to themselves.
+
+- **Supported versions:** 5.10 / 5.15 / 6.1 / 6.6 / 6.12
+- **Usage:** the `fix_unicode_bypass` build option, enabled by default and independent of SUSFS. It is still applied when SUSFS or KSU is disabled; turn it off manually when triggering a build if needed.
+- **Patch source:** pinned to commit `449d142dff1cd76e935fb1a4fd107bf7dbe466f8` of [Numbersf/Action-Build](https://github.com/Numbersf/Action-Build) — `unicode_bypass_fix_6.1-.patch` for 5.10 / 5.15 (`utf8data.h_shipped`), `unicode_bypass_fix_6.1+.patch` for 6.1 / 6.6 / 6.12 (`utf8data.c_shipped`).
+- **Verification:** the patch must apply cleanly; a failure stops the build instead of being silently ignored with `|| true`. Monthly branches that already ship the fix (such as 2023-11 / 2024-01 / 2024-03) are recognized as already containing it via a reverse dry-run; after applying, `ignore_init` must no longer exist in `fs/unicode/mkutf8data.c`.
 
 ---
 

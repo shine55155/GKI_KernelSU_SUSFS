@@ -58,7 +58,7 @@ Wiki covers:
 - 💡 Tips & Tricks
 - 🆘 Brick Recovery Guide
 - 📊 Kernel Version Compatibility
-- 🧩 [**Advanced Features**](docs/advanced-features-en.md): GhostLock Security Fix, Droidspaces Container Support, Custom Commit Pinning, Spoofing `/proc/config.gz`
+- 🧩 [**Advanced Features**](docs/advanced-features-en.md): GhostLock Security Fix, Unicode Invisible Codepoint Bypass Fix, Droidspaces Container Support, Custom Commit Pinning, Spoofing `/proc/config.gz`
 
 ---
 
