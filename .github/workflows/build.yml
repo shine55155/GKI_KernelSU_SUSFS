@@ -371,7 +371,7 @@ jobs:
 
           echo "准备补丁资源..."
           clone_with_retry https://github.com/WildKernels/kernel_patches.git kernel_patches
-          clone_with_retry https://github.com/ShirkNeko/SukiSU_patch.git SukiSU_patch
+          clone_with_retry https://github.com/SukiSU-Nova/SukiSU_patch.git SukiSU_patch
           echo "使用当前仓库补丁目录: $ZZH_PATCHES"
           clone_with_retry https://github.com/Numbersf/Action-Build.git Action-Build --depth=1
 
@@ -834,16 +834,8 @@ jobs:
           SUSFS_BRANCH="gki-${{ inputs.android_version }}-${{ inputs.kernel_version }}"
 
           echo "克隆 SUSFS (分支: $SUSFS_BRANCH)..."
-          if [ -n "$LEGACY_SUKISU_CONFIG" ]; then
-            retry clone_susfs https://gitlab.com/simonpunk/susfs4ksu.git
-          elif [ "${{ inputs.ksu_variant }}" == "SukiSU" ]; then
-            if ! retry clone_susfs https://github.com/ShirkNeko/susfs4ksu.git; then
-              echo "::warning::ShirkNeko 仓库克隆失败（分支 $SUSFS_BRANCH），回退到 simonpunk 原版..."
-              retry clone_susfs https://gitlab.com/simonpunk/susfs4ksu.git
-            fi
-          else
-            retry clone_susfs https://gitlab.com/simonpunk/susfs4ksu.git
-          fi
+          # ShirkNeko/susfs4ksu 已失效（账号不存在，仓库 404），所有变体统一使用 simonpunk 原版
+          retry clone_susfs https://gitlab.com/simonpunk/susfs4ksu.git
 
           if [ -n "$LEGACY_SUKISU_CONFIG" ]; then
             SUSFS_FIXED_COMMIT=$(grep "^${SUSFS_BRANCH}=" "$LEGACY_SUKISU_CONFIG" | cut -d'=' -f2- || true)
